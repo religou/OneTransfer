@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/onetransfer.db
+backend/storage/
+frontend/node_modules/
+frontend/dist/
+.env
+*.log

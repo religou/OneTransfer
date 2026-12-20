@@ -1,0 +1,21 @@
+services:
+  app:
+    build: .
+    image: onetransfer:latest
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    environment:
+      STORAGE_DIR: /data/files
+      FRONTEND_DIST: /app/frontend/dist
+      GUNICORN_WORKERS: "4"
+      GUNICORN_THREADS: "8"
+    volumes:
+      - /srv/onetransfer/files:/data/files
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
