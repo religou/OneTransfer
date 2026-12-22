@@ -77,6 +77,8 @@ class FileEntry(db.Model):
 
 
 class FileVersion(db.Model):
+    # 每行是一次上传形成的一条文件记录（见 docs/adr/0008）。表名与 version_no 列为兼容既有表结构而保留：
+    # version_no 只是同名文件在 files 表分组下的内部序号，用于满足唯一约束，不对外暴露。
     __tablename__ = "file_versions"
     id = db.Column(db.Integer, primary_key=True)
     file_id = db.Column(db.Integer, db.ForeignKey("files.id"), nullable=False, index=True)
@@ -107,6 +109,7 @@ class AuditEvent(db.Model):
     actor_name = db.Column(db.String(128), nullable=True)
     ip = db.Column(db.String(64), nullable=True, index=True)
     file_name = db.Column(db.String(255), nullable=True)
+    # 历史事件留存的版本号；去掉文件版本概念后不再写入、不再对外返回，列保留以兼容既有表结构。
     version_no = db.Column(db.Integer, nullable=True)
     checksum = db.Column(db.String(64), nullable=True)
     before_value = db.Column(db.Text, nullable=True)

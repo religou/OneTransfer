@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { App as AntdApp, Button, Checkbox, Input, Modal, Space, Table, Tag, Typography, Upload } from 'antd';
+import { useCallback, useEffect, useState } from 'react';
+import { App as AntdApp, Button, Input, Modal, Space, Table, Tag, Typography, Upload } from 'antd';
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
-import { api, downloadVersion, uploadFile } from '../api';
+import { api, downloadFile, uploadFile } from '../api';
 import { formatBytes, formatTime } from '../labels';
 
 export default function FilesPanel({ studyId, channel, onChanged }) {
@@ -36,35 +36,17 @@ export default function FilesPanel({ studyId, channel, onChanged }) {
   const canDownload = !!data?.can_download;
   const locked = data?.study?.status === 'locked';
 
-  const toggleVersion = (id) =>
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-
-  const latestIds = files.map((f) => f.latest.id);
   const rowSelection = {
-    selectedRowKeys: files.filter((f) => selectedIds.includes(f.latest.id)).map((f) => f.id),
-    onSelect: (record) => toggleVersion(record.latest.id),
-    onSelectAll: (checked) => {
-      if (checked) {
-        setSelectedIds((prev) => Array.from(new Set([...prev, ...latestIds])));
-      } else {
-        setSelectedIds((prev) => prev.filter((id) => !latestIds.includes(id)));
-      }
-    },
+    selectedRowKeys: selectedIds,
+    onChange: (keys) => setSelectedIds(keys),
   };
 
-  const lookup = useMemo(() => {
-    const map = {};
-    files.forEach((f) =>
-      f.versions.forEach((v) => {
-        map[v.id] = { filename: f.name, versionNo: v.version_no };
-      }),
-    );
-    return map;
-  }, [files]);
+  // 同名文件可以并存，提示信息里附上上传时间以便区分
+  const describe = (file) => `${file.name}（${formatTime(file.uploaded_at)}）`;
 
-  const handleDownload = async (versionId, filename) => {
+  const handleDownload = async (file) => {
     try {
-      await downloadVersion(versionId, filename);
+      await downloadFile(file.id, file.name);
       message.success('下载完成');
     } catch (e) {
       if (!e.silent) message.error(e.message);
@@ -74,18 +56,16 @@ export default function FilesPanel({ studyId, channel, onChanged }) {
   };
 
   const handleBatchDownload = async () => {
-    if (!selectedIds.length) return;
+    const targets = files.filter((f) => selectedIds.includes(f.id));
+    if (!targets.length) return;
     let success = 0;
     const failures = [];
-    for (const id of selectedIds) {
-      const info = lookup[id] || { filename: 'file', versionNo: '' };
+    for (const file of targets) {
       try {
-        await downloadVersion(id, info.filename);
+        await downloadFile(file.id, file.name);
         success += 1;
       } catch (e) {
-        if (!e.silent) {
-          failures.push(`${info.filename}${info.versionNo ? ` v${info.versionNo}` : ''}：${e.message}`);
-        }
+        if (!e.silent) failures.push(`${describe(file)}：${e.message}`);
       }
     }
     if (success > 0) message.success(`成功下载 ${success} 个文件`);
@@ -127,24 +107,13 @@ export default function FilesPanel({ studyId, channel, onChanged }) {
     if (success > 0 && onChanged) onChanged();
   };
 
-  const versionColumns = (fileName) => [
-    {
-      title: '',
-      width: 44,
-      render: (_, v) => (
-        <Checkbox
-          checked={selectedIds.includes(v.id)}
-          disabled={!canDownload}
-          onChange={() => toggleVersion(v.id)}
-        />
-      ),
-    },
-    { title: '版本', dataIndex: 'version_no', width: 70, render: (v) => `v${v}` },
-    { title: '大小', dataIndex: 'size_bytes', width: 100, render: formatBytes },
-    { title: '上传人', dataIndex: 'uploader_name', width: 110 },
+  const columns = [
+    { title: '文件名', dataIndex: 'name' },
+    { title: '大小', dataIndex: 'size_bytes', width: 110, render: formatBytes },
+    { title: '上传人', dataIndex: 'uploader_name', width: 120 },
     { title: '上传时间', dataIndex: 'uploaded_at', width: 180, render: formatTime },
     {
-      title: '校验码',
+      title: '校验码（SHA-256）',
       dataIndex: 'sha256',
       width: 260,
       render: (v) => (
@@ -157,47 +126,9 @@ export default function FilesPanel({ studyId, channel, onChanged }) {
     {
       title: '操作',
       width: 90,
-      render: (_, v) =>
-        canDownload ? (
-          <Button size="small" type="link" onClick={() => handleDownload(v.id, fileName)}>
-            下载
-          </Button>
-        ) : (
-          '-'
-        ),
-    },
-  ];
-
-  const columns = [
-    {
-      title: '文件名',
-      dataIndex: 'name',
-      render: (v, r) => (
-        <Space>
-          <span>{v}</span>
-          <Tag>v{r.latest.version_no}</Tag>
-        </Space>
-      ),
-    },
-    { title: '大小', width: 110, render: (_, r) => formatBytes(r.latest.size_bytes) },
-    { title: '上传人', width: 120, render: (_, r) => r.latest.uploader_name },
-    { title: '上传时间', width: 180, render: (_, r) => formatTime(r.latest.uploaded_at) },
-    {
-      title: '校验码',
-      width: 260,
-      render: (_, r) => (
-        <Typography.Text copyable style={{ fontSize: 12 }}>
-          {r.latest.sha256}
-        </Typography.Text>
-      ),
-    },
-    { title: '备注', render: (_, r) => r.latest.remark || '-' },
-    {
-      title: '操作',
-      width: 90,
       render: (_, r) =>
         canDownload ? (
-          <Button size="small" type="link" onClick={() => handleDownload(r.latest.id, r.name)}>
+          <Button size="small" type="link" onClick={() => handleDownload(r)}>
             下载
           </Button>
         ) : (
@@ -231,17 +162,6 @@ export default function FilesPanel({ studyId, channel, onChanged }) {
         dataSource={files}
         columns={columns}
         rowSelection={canDownload ? rowSelection : undefined}
-        expandable={{
-          expandedRowRender: (record) => (
-            <Table
-              rowKey="id"
-              size="small"
-              pagination={false}
-              dataSource={record.versions}
-              columns={versionColumns(record.name)}
-            />
-          ),
-        }}
       />
       <Modal
         title="上传文件"
@@ -291,7 +211,7 @@ export default function FilesPanel({ studyId, channel, onChanged }) {
         )}
         <div style={{ marginTop: 12 }}>
           <Typography.Text type="secondary">
-            同名文件将自动生成新版本；已发布版本不可修改或删除；每个文件独立上传、独立判定结果。
+            同名文件不会覆盖，每次上传都单独保留为一条文件记录；文件上传后不可修改或删除；每个文件独立上传、独立判定结果。
           </Typography.Text>
         </div>
       </Modal>

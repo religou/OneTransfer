@@ -71,8 +71,8 @@ export async function uploadFile(studyId, channel, file, remark) {
   return data;
 }
 
-export async function downloadVersion(versionId, filename) {
-  const res = await fetch(`/api/file-versions/${versionId}/download`, {
+export async function downloadFile(fileId, filename) {
+  const res = await fetch(`/api/file-versions/${fileId}/download`, {
     credentials: 'same-origin',
   });
   if (!res.ok) {

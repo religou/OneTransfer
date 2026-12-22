@@ -142,48 +142,53 @@ def test_login_session_and_csrf(app, admin):
     assert admin.get("/api/auth/me").status_code == 401
 
 
-def test_upload_versions_download_and_checksum(app, admin):
+def test_same_name_uploads_download_and_checksum(app, admin):
     roles, users, study, sessions = _setup_team(app, admin)
     sid = study["id"]
     dm = sessions["dm1"]
     prog = sessions["prog1"]
     stat = sessions["stat1"]
 
-    content_v1 = b"subject,value\nS01,10\n"
-    resp = _upload(dm, sid, "dm", "data.csv", content_v1, "first")
+    content_first = b"subject,value\nS01,10\n"
+    resp = _upload(dm, sid, "dm", "data.csv", content_first, "first")
     assert resp.status_code == 201, resp.get_json()
-    v1 = resp.get_json()["item"]
-    assert v1["version_no"] == 1
-    assert v1["sha256"] == hashlib.sha256(content_v1).hexdigest()
+    first = resp.get_json()["item"]
+    assert first["name"] == "data.csv"
+    assert first["sha256"] == hashlib.sha256(content_first).hexdigest()
+    assert "version_no" not in first
 
-    content_v2 = b"subject,value\nS01,20\n"
-    resp = _upload(dm, sid, "dm", "data.csv", content_v2)
+    # same name uploads again: kept as a separate file record, nothing overwritten
+    content_second = b"subject,value\nS01,20\n"
+    resp = _upload(dm, sid, "dm", "data.csv", content_second)
     assert resp.status_code == 201
-    v2 = resp.get_json()["item"]
-    assert v2["version_no"] == 2
-    assert v2["sha256"] == hashlib.sha256(content_v2).hexdigest()
+    second = resp.get_json()["item"]
+    assert second["id"] != first["id"]
+    assert second["sha256"] == hashlib.sha256(content_second).hexdigest()
 
     files = prog.get(f"/api/studies/{sid}/channels/dm/files").get_json()
     assert files["can_upload"] is False
     assert files["can_download"] is True
-    assert len(files["files"]) == 1
-    assert files["files"][0]["name"] == "data.csv"
-    assert [v["version_no"] for v in files["files"][0]["versions"]] == [2, 1]
+    assert [f["id"] for f in files["files"]] == [second["id"], first["id"]]
+    assert all(f["name"] == "data.csv" for f in files["files"])
+    assert all("version_no" not in f and "versions" not in f and "latest" not in f for f in files["files"])
+
+    admin_studies = admin.get("/api/admin/studies").get_json()["items"]
+    assert next(s for s in admin_studies if s["id"] == sid)["file_count"] == 2
 
     assert _upload(prog, sid, "dm", "x.csv", b"x").status_code == 403
     assert prog.get(f"/api/studies/{sid}/channels/random/files").status_code == 403
 
-    dl = stat.get(f"/api/file-versions/{v1['id']}/download")
+    dl = stat.get(f"/api/file-versions/{first['id']}/download")
     assert dl.status_code == 200
-    assert dl.data == content_v1
+    assert dl.data == content_first
     dl.close()
 
     # checksum mismatch blocks download and raises alert
     with app.app_context():
-        ver = db.session.get(FileVersion, v1["id"])
-        with open(f"{app.config['STORAGE_DIR']}/{ver.storage_path}", "wb") as handle:
+        record = db.session.get(FileVersion, first["id"])
+        with open(f"{app.config['STORAGE_DIR']}/{record.storage_path}", "wb") as handle:
             handle.write(b"tampered")
-    blocked = prog.get(f"/api/file-versions/{v1['id']}/download")
+    blocked = prog.get(f"/api/file-versions/{first['id']}/download")
     assert blocked.status_code == 409
     alerts = admin.get("/api/admin/alerts").get_json()
     assert alerts["total"] == 1
@@ -191,15 +196,16 @@ def test_upload_versions_download_and_checksum(app, admin):
     assert alerts["items"][0]["reason"] == "checksum_mismatch"
     assert alerts["items"][0]["file_name"] == "data.csv"
 
-    # untampered latest version still downloads
-    ok = prog.get(f"/api/file-versions/{v2['id']}/download")
+    # the other same-name file is untouched and still downloads
+    ok = prog.get(f"/api/file-versions/{second['id']}/download")
     assert ok.status_code == 200
-    assert ok.data == content_v2
+    assert ok.data == content_second
     ok.close()
 
     audit = admin.get("/api/admin/audit").get_json()
     types = {item["event_type"] for item in audit["items"]}
     assert {"upload_success", "download_success", "download_failed"} <= types
+    assert all("version_no" not in item for item in audit["items"])
 
 
 def test_channel_isolation_and_records(app, admin):

@@ -96,12 +96,12 @@ export default function RecordsPanel({ mode, studyId, channel }) {
       render: (_, r) => (r.actor_name ? `${r.actor_name}（${r.actor_username}）` : r.actor_username || '-'),
     },
     {
-      title: '文件/版本',
+      title: '文件',
       width: 190,
-      render: (_, r) => (r.file_name ? `${r.file_name}${r.version_no ? ` v${r.version_no}` : ''}` : '-'),
+      render: (_, r) => r.file_name || '-',
     },
     {
-      title: '校验码',
+      title: '校验码（SHA-256）',
       dataIndex: 'checksum',
       width: 230,
       render: (v) => (v ? <Typography.Text copyable style={{ fontSize: 12 }}>{v}</Typography.Text> : '-'),

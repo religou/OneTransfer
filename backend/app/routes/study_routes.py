@@ -101,10 +101,10 @@ def _channel_context(study_id, channel):
     return study, member, perms, None
 
 
-def _version_payload(version):
+def _file_payload(version, name):
     return {
         "id": version.id,
-        "version_no": version.version_no,
+        "name": name,
         "size_bytes": version.size_bytes,
         "sha256": version.sha256,
         "remark": version.remark,
@@ -120,33 +120,14 @@ def list_channel_files(study_id, channel):
     study, _member, perms, error = _channel_context(study_id, channel)
     if error is not None:
         return error
-    file_entries = FileEntry.query.filter_by(study_id=study.id, channel=channel).all()
-    versions = (
-        FileVersion.query.join(FileEntry, FileVersion.file_id == FileEntry.id)
+    rows = (
+        db.session.query(FileVersion, FileEntry.name)
+        .join(FileEntry, FileVersion.file_id == FileEntry.id)
         .filter(FileEntry.study_id == study.id, FileEntry.channel == channel)
+        .order_by(FileVersion.uploaded_at.desc(), FileVersion.id.desc())
         .all()
     )
-    grouped = {}
-    for version in versions:
-        grouped.setdefault(version.file_id, []).append(version)
-    rows = []
-    for entry in file_entries:
-        vs = sorted(grouped.get(entry.id, []), key=lambda v: v.version_no, reverse=True)
-        if not vs:
-            continue
-        rows.append((entry, vs))
-    rows.sort(key=lambda pair: pair[1][0].uploaded_at, reverse=True)
-    files = []
-    for entry, vs in rows:
-        payloads = [_version_payload(v) for v in vs]
-        files.append(
-            {
-                "id": entry.id,
-                "name": entry.name,
-                "latest": payloads[0],
-                "versions": payloads,
-            }
-        )
+    files = [_file_payload(version, name) for version, name in rows]
     return jsonify(
         study={
             "id": study.id,
