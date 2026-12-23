@@ -101,7 +101,7 @@ export default function RecordsPanel({ mode, studyId, channel }) {
       render: (_, r) => r.file_name || '-',
     },
     {
-      title: '校验码',
+      title: '校验码（SHA-256）',
       dataIndex: 'checksum',
       width: 230,
       render: (v) => (v ? <Typography.Text copyable style={{ fontSize: 12 }}>{v}</Typography.Text> : '-'),
