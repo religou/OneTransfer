@@ -128,7 +128,7 @@ function Shell({ user, onLogout }) {
         onOk={submitPassword}
         confirmLoading={pwdLoading}
         onCancel={() => setPwdOpen(false)}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={pwdForm} layout="vertical">
           <Form.Item name="old_password" label="原密码" rules={[{ required: true, message: '请输入原密码' }]}>
@@ -184,23 +184,23 @@ export default function App() {
           <Route path="studies/:studyId" element={<StudyPage />} />
           <Route
             path="admin/studies"
-            element={user.is_admin ? <StudyManagePage /> : <Navigate to="/" replace />}
+            element={user && user.is_admin ? <StudyManagePage /> : <Navigate to="/" replace />}
           />
           <Route
             path="admin/users"
-            element={user.is_admin ? <UserManagePage user={user} /> : <Navigate to="/" replace />}
+            element={user && user.is_admin ? <UserManagePage user={user} /> : <Navigate to="/" replace />}
           />
           <Route
             path="admin/roles"
-            element={user.is_admin ? <RoleManagePage /> : <Navigate to="/" replace />}
+            element={user && user.is_admin ? <RoleManagePage /> : <Navigate to="/" replace />}
           />
           <Route
             path="admin/audit"
-            element={user.is_admin ? <AuditLogPage /> : <Navigate to="/" replace />}
+            element={user && user.is_admin ? <AuditLogPage /> : <Navigate to="/" replace />}
           />
           <Route
             path="admin/alerts"
-            element={user.is_admin ? <AlertsPage /> : <Navigate to="/" replace />}
+            element={user && user.is_admin ? <AlertsPage /> : <Navigate to="/" replace />}
           />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

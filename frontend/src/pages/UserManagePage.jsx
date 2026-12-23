@@ -228,7 +228,7 @@ export default function UserManagePage({ user: currentUser }) {
         onCancel={() => setCreateOpen(false)}
         okText="创建"
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={createForm} layout="vertical">
           <Form.Item
@@ -265,7 +265,7 @@ export default function UserManagePage({ user: currentUser }) {
         onCancel={() => setEditUser(null)}
         okText="保存"
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={editForm} layout="vertical">
           <Form.Item
@@ -285,7 +285,7 @@ export default function UserManagePage({ user: currentUser }) {
         onCancel={() => setResetUser(null)}
         okText="重置"
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={resetForm} layout="vertical">
           <Form.Item

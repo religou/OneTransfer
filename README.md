@@ -32,7 +32,7 @@
   - **数据管理传输**
   - **随机数据传输**（访问范围默认收紧）
 - **研究内角色**：角色在管理后台「角色管理」维护，系统初始内置 4 个研究角色——数据管理人员、随机人员、编程人员、统计人员，以及受保护的管理员角色；一名用户在一项研究中只有一个角色
-- **文件版本不可变**：上传同名文件自动生成新版本（v1、v2…），版本发布后不可修改、不可删除
+- **不做文件版本**：每次上传直接生成一条独立的文件记录，同名文件可并存、互不冲突，各自独立校验与下载；文件记录不可修改、不可删除
 - **下载前校验码复验**：上传时平台计算 SHA-256；每次下载前从待发送字节重新计算并比对，不一致则拒绝下载（409）、记录审计并在「异常告警」展示
 - **单文件与批量下载**：按文件逐个校验、逐个审计，不打包压缩
 - **锁库（不可逆）**：管理员执行锁库后研究只读——禁止上传、仍可下载，成员与角色冻结
@@ -91,7 +91,7 @@ docker compose up -d
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
 | `SECRET_KEY` | 会话/CSRF 签名密钥 | 开发默认值（生产必须修改） |
-| `DATABASE_URL` | SQLAlchemy 连接串 | 本地 SQLite `backend/onetransfer.db` |
+| `DATABASE_URL` | SQLAlchemy 连接串 | `mysql+pymysql://onetransfer:onetransfer@127.0.0.1:3306/onetransfer?charset=utf8mb4` |
 | `STORAGE_DIR` | 文件存储根目录 | `backend/storage`（容器内 `/data/files`） |
 | `FRONTEND_DIST` | 前端构建产物目录 | `frontend/dist`（容器内 `/app/frontend/dist`） |
 | `MAX_UPLOAD_BYTES` | 单文件上限（字节） | `1073741824`（1GB） |
@@ -104,9 +104,17 @@ docker compose up -d
 
 ## 本地开发
 
-### 后端（无 MySQL 时默认使用 SQLite）
+### 后端（MySQL）
+
+默认连接 `mysql+pymysql://onetransfer:onetransfer@127.0.0.1:3306/onetransfer?charset=utf8mb4`，可通过 `DATABASE_URL` 覆盖；测试套件使用临时 SQLite。
 
 ```bash
+mysql -u root -p -e "
+CREATE DATABASE IF NOT EXISTS onetransfer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'onetransfer'@'%' IDENTIFIED BY 'onetransfer';
+GRANT ALL PRIVILEGES ON onetransfer.* TO 'onetransfer'@'%';
+FLUSH PRIVILEGES;"
+
 python -m venv .venv
 .venv/Scripts/python -m pip install -r backend/requirements.txt
 cd backend
@@ -146,7 +154,7 @@ cd frontend && npm run build
 
 ## 文档
 
-- [GLOSSARY.md](GLOSSARY.md) —— 领域术语表（研究、传输通道、文件版本、校验码、稽查轨迹等）
+- [GLOSSARY.md](GLOSSARY.md) —— 领域术语表（研究、传输通道、文件、校验码、稽查轨迹等）
 - [docs/adr](docs/adr) —— 架构决策记录（只追加审计账本、下载前校验码复验、RBAC、研究级隔离、锁库、技术栈选型等）
 
 ## 参与贡献

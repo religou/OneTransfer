@@ -145,7 +145,7 @@ function MembersDrawer({ study, open, onClose, roles, users, onChanged }) {
       width={760}
       open={open}
       onClose={onClose}
-      destroyOnClose
+      destroyOnHidden
     >
       {locked ? (
         <Typography.Paragraph type="secondary">研究已锁库，成员与角色已冻结。</Typography.Paragraph>
@@ -334,7 +334,7 @@ export default function StudyManagePage() {
         onCancel={() => setCreateOpen(false)}
         okText="创建"
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical">
           <Form.Item name="code" label="研究代码" rules={[{ required: true, message: '请输入研究代码' }]}>
@@ -353,7 +353,7 @@ export default function StudyManagePage() {
         onCancel={() => setEditStudy(null)}
         okText="保存"
         cancelText="取消"
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={editForm} layout="vertical">
           <Form.Item name="name" label="研究名称" rules={[{ required: true, message: '请输入研究名称' }]}>

@@ -8,7 +8,7 @@ from ..auth import (
     serialize_user_brief,
 )
 from ..db import db
-from ..models import AuditEvent, FileEntry, Role, RolePermission, Study, StudyMember, User, utcnow
+from ..models import AuditEvent, File, Role, RolePermission, Study, StudyMember, User, utcnow
 from ..permissions import ACTION_OPTIONS, ALL_PERMS, MENU_OPTIONS, normalize_perm_keys
 
 bp = Blueprint("admin", __name__, url_prefix="/api/admin")
@@ -339,7 +339,7 @@ def _serialize_admin_study(study):
         "created_at": iso_utc(study.created_at),
         "locked_at": iso_utc(study.locked_at),
         "member_count": StudyMember.query.filter_by(study_id=study.id).count(),
-        "file_count": FileEntry.query.filter_by(study_id=study.id).count(),
+        "file_count": File.query.filter_by(study_id=study.id).count(),
     }
 
 

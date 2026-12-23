@@ -48,7 +48,7 @@ export default function StudyPage() {
     label: CHANNEL_LABELS[ch],
     children: (
       <Tabs
-        destroyInactiveTabPane
+        destroyOnHidden
         items={[
           {
             key: 'files',

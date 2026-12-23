@@ -3,7 +3,7 @@ from flask import Blueprint, g, jsonify, request
 from ..audit import apply_common_filters, iso_utc, paginate_events
 from ..auth import auth_required, get_membership, role_perm_set
 from ..db import db
-from ..models import AuditEvent, FileEntry, FileVersion, Role, Study, StudyMember
+from ..models import AuditEvent, File, Role, Study, StudyMember
 from ..permissions import (
     CHANNELS,
     CHANNEL_DOWNLOAD,
@@ -101,16 +101,16 @@ def _channel_context(study_id, channel):
     return study, member, perms, None
 
 
-def _version_payload(version):
+def _file_payload(file_record):
     return {
-        "id": version.id,
-        "version_no": version.version_no,
-        "size_bytes": version.size_bytes,
-        "sha256": version.sha256,
-        "remark": version.remark,
-        "uploader_username": version.uploader_username,
-        "uploader_name": version.uploader_name,
-        "uploaded_at": iso_utc(version.uploaded_at),
+        "id": file_record.id,
+        "name": file_record.name,
+        "size_bytes": file_record.size_bytes,
+        "sha256": file_record.sha256,
+        "remark": file_record.remark,
+        "uploader_username": file_record.uploader_username,
+        "uploader_name": file_record.uploader_name,
+        "uploaded_at": iso_utc(file_record.uploaded_at),
     }
 
 
@@ -120,33 +120,12 @@ def list_channel_files(study_id, channel):
     study, _member, perms, error = _channel_context(study_id, channel)
     if error is not None:
         return error
-    file_entries = FileEntry.query.filter_by(study_id=study.id, channel=channel).all()
-    versions = (
-        FileVersion.query.join(FileEntry, FileVersion.file_id == FileEntry.id)
-        .filter(FileEntry.study_id == study.id, FileEntry.channel == channel)
+    file_records = (
+        File.query.filter_by(study_id=study.id, channel=channel)
+        .order_by(File.uploaded_at.desc(), File.id.desc())
         .all()
     )
-    grouped = {}
-    for version in versions:
-        grouped.setdefault(version.file_id, []).append(version)
-    rows = []
-    for entry in file_entries:
-        vs = sorted(grouped.get(entry.id, []), key=lambda v: v.version_no, reverse=True)
-        if not vs:
-            continue
-        rows.append((entry, vs))
-    rows.sort(key=lambda pair: pair[1][0].uploaded_at, reverse=True)
-    files = []
-    for entry, vs in rows:
-        payloads = [_version_payload(v) for v in vs]
-        files.append(
-            {
-                "id": entry.id,
-                "name": entry.name,
-                "latest": payloads[0],
-                "versions": payloads,
-            }
-        )
+    files = [_file_payload(f) for f in file_records]
     return jsonify(
         study={
             "id": study.id,

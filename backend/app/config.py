@@ -7,7 +7,11 @@ _PROJECT_DIR = os.path.dirname(_BACKEND_DIR)
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-change-me")
-    DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{os.path.join(_BACKEND_DIR, 'onetransfer.db')}")
+    DATABASE_URL = os.environ.get(
+        "DATABASE_URL",
+        "mysql+pymysql://onetransfer:onetransfer@127.0.0.1:3306/onetransfer?charset=utf8mb4",
+    )
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 3600}
     STORAGE_DIR = os.environ.get("STORAGE_DIR", os.path.join(_BACKEND_DIR, "storage"))
     FRONTEND_DIST = os.environ.get("FRONTEND_DIST", os.path.join(_PROJECT_DIR, "frontend", "dist"))
     MAX_UPLOAD_BYTES = int(os.environ.get("MAX_UPLOAD_BYTES", str(1024 * 1024 * 1024)))

@@ -66,21 +66,12 @@ class StudyMember(db.Model):
     __table_args__ = (db.UniqueConstraint("study_id", "user_id", name="uq_study_member"),)
 
 
-class FileEntry(db.Model):
+class File(db.Model):
     __tablename__ = "files"
     id = db.Column(db.Integer, primary_key=True)
-    study_id = db.Column(db.Integer, db.ForeignKey("studies.id"), nullable=False, index=True)
+    study_id = db.Column(db.Integer, db.ForeignKey("studies.id"), nullable=False)
     channel = db.Column(db.String(8), nullable=False)
     name = db.Column(db.String(255), nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
-    __table_args__ = (db.UniqueConstraint("study_id", "channel", "name", name="uq_channel_file_name"),)
-
-
-class FileVersion(db.Model):
-    __tablename__ = "file_versions"
-    id = db.Column(db.Integer, primary_key=True)
-    file_id = db.Column(db.Integer, db.ForeignKey("files.id"), nullable=False, index=True)
-    version_no = db.Column(db.Integer, nullable=False)
     size_bytes = db.Column(db.BigInteger, nullable=False)
     sha256 = db.Column(db.String(64), nullable=False)
     storage_path = db.Column(db.String(512), nullable=False)
@@ -89,7 +80,7 @@ class FileVersion(db.Model):
     uploader_username = db.Column(db.String(64), nullable=False)
     uploader_name = db.Column(db.String(128), nullable=False)
     uploaded_at = db.Column(db.DateTime, nullable=False, default=utcnow)
-    __table_args__ = (db.UniqueConstraint("file_id", "version_no", name="uq_file_version"),)
+    __table_args__ = (db.Index("ix_files_study_channel", "study_id", "channel"),)
 
 
 class AuditEvent(db.Model):
@@ -107,7 +98,6 @@ class AuditEvent(db.Model):
     actor_name = db.Column(db.String(128), nullable=True)
     ip = db.Column(db.String(64), nullable=True, index=True)
     file_name = db.Column(db.String(255), nullable=True)
-    version_no = db.Column(db.Integer, nullable=True)
     checksum = db.Column(db.String(64), nullable=True)
     before_value = db.Column(db.Text, nullable=True)
     after_value = db.Column(db.Text, nullable=True)
